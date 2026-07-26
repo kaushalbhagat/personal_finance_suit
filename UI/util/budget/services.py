@@ -121,7 +121,7 @@ def get_mapping_for_description(description: str):
 def get_bank_names():
     try:
         res = requests.get(f"{BASE_URL}/accounts")
-        return ["All", "Unknown"] + res.json()
+        return ["All", "Unknown", "Amazon Business"] + res.json()
     except Exception as e:
         return []
 

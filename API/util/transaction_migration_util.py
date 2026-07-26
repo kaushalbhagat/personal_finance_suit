@@ -44,7 +44,7 @@ import asyncio
 #         return response.json()
 
 async def add_transaction():
-    df = pd.read_csv("BusinessChecking.csv")
+    df = pd.read_csv("AmazonBusiness.csv")
     df = df.fillna("")
     df['date'] = pd.to_datetime(df['date'], format='%m/%d/%Y').dt.strftime('%Y-%m-%d')
     for index, row in df.iterrows():
@@ -52,15 +52,18 @@ async def add_transaction():
             # print(f">>>>>>>> Date : {row['date']}")
             # print(f"Description : {description}")
             # print(f"Amount : {row['amount']}")
-            amount = float(row['amount'].replace(",", ""))*-1
+            # amount = float(row['amount'].replace(",", ""))
+            amount = float(row['amount'])
             # print(f'>>>>>>> Description : {description} - Amount : {amount}')
+            note = row['note']
             try:
                 payload = {
                     "date": row['date'],
                     "description": description,
                     "type": "Business",
                     "amount": amount or 0.0,
-                    "bank_name": "Business Checking" 
+                    "bank_name": "Amazon Business" ,
+                    "note": note
                 }
                 print(payload)
                 res = requests.post(f"http://localhost:8000/transactions", json=payload)
