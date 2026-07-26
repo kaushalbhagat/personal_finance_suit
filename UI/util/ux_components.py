@@ -186,7 +186,7 @@ def render_global_filters(
 
         # Initialize session state defaults before widget rendering
         if state_key not in st.session_state:
-            st.session_state[state_key] = (date(2025, 1, 1), today)
+            st.session_state[state_key] = (date(2026, 1, 1), today)
         if date_input_key not in st.session_state:
             st.session_state[date_input_key] = st.session_state[state_key]
 

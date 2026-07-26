@@ -12,5 +12,4 @@ plotly
 streamlit-aggrid
 plaid-python
 python-dotenv
-pdfy
 pypdf
