@@ -10,20 +10,8 @@ from sqlalchemy.orm import sessionmaker, Session
 # 🔌 Load the environment variables from your .env file
 load_dotenv()
 
-# 📥 Fetch credentials with clean fallback defaults
-DB_USER = os.getenv("DB_USER", "root")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "")
-DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
-DB_PORT = os.getenv("DB_PORT", "3306")
-DB_NAME = os.getenv("DB_NAME", "portfolio_db")
-PAYCHECK_DB_NAME = os.getenv("PAYCHECK_DB_NAME", "paycheck_db")
-
-# 🛡️ Safety Check: URL-encode the password in case it contains characters like '@', ':', or '!'
-safe_password = quote_plus(DB_PASSWORD)
-
-# 🏗️ Dynamically construct the connection string
-DATABASE_URL = f"mysql+pymysql://{DB_USER}:{safe_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-PAYCHECK_DATABASE_URL = f"mysql+pymysql://{DB_USER}:{safe_password}@{DB_HOST}:{DB_PORT}/{PAYCHECK_DB_NAME}"
+DATABASE_URL = os.getenv("PORTFOLIO_DB_URL")
+PAYCHECK_DATABASE_URL = os.getenv("PAYCHECK_DB_URL")
 
 # 2. Initialize the Engine
 # Note: 'check_same_thread=False' is strictly required for SQLite when running 
