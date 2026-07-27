@@ -10,6 +10,7 @@ class Paycheck(PaycheckBase, table=True):
     __tablename__ = "paychecks"
     
     id: Optional[int] = Field(default=None, primary_key=True)
+    document_id: Optional[str] = Field(default=None, unique=True)
     pay_date: date = Field(index=True)
     net_pay: Decimal = Field(max_digits=10, decimal_places=2)
     

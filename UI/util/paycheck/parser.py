@@ -2,12 +2,16 @@ import re
 import sys
 from pypdf import PdfReader
 import pprint
+from typing import Union
+import io
+from sqlalchemy.orm import Session
 from database.setup import get_paycheck_db
 from util.paycheck.save import save_paycheck_to_db
 
 paycheck_data = {
     "Pay Date": "",
     "Net Pay": 0.0,
+    "Document": 0,
     "Income": {
         "Annual Bonus": 0.0,
         "Regular Pay": 0.0,
@@ -46,6 +50,10 @@ paycheck_reg_ex = {
         "reg-ex": r"(\d{2}/\d{2}/\d{4})",
         "position": 1             
     },
+    "Document": {
+        "reg-ex": r"([a-zA-Z0-9]{8,10})",
+        "position": 1    
+    },
     "Net Pay": {
         "reg-ex": r"\$(0\.00|\d{1,3},\d{3}\.\d{2}|\d{1,3}\.\d{2})",
         "position": 1     
@@ -70,16 +78,6 @@ paycheck_reg_ex = {
         "position": 1        
     }
 }
-
-def extract_text_from_pdf(pdf_path: str) -> str:
-    """Extracts all raw text from a PDF file."""
-    reader = PdfReader(pdf_path)
-    full_text = []
-    for page in reader.pages:
-        text = page.extract_text()
-        if text:
-            full_text.append(text)
-    return "\n".join(full_text)
 
 def clean_float(val_str: str) -> float:
     """Helper to convert matched text groups safely to float."""
@@ -126,6 +124,8 @@ def parse_paycheck(data_dict: dict, raw_text: str, current_section: str = None) 
                     result[key] = round(hours * rate, 2)
                 elif key == "Pay Date":
                     result[key] = matched_val
+                elif key == "Document":
+                    result[key] = matched_val
                 else:
                     result[key] = clean_float(matched_val)
             else:
@@ -133,15 +133,26 @@ def parse_paycheck(data_dict: dict, raw_text: str, current_section: str = None) 
                 
     return result
 
-def parse(path_to_file: str) -> str:
-    reader = PdfReader(path_to_file)
-    for page in reader.pages:
-        text = page.extract_text()
-        if text:
-            populated_paycheck_data = parse_paycheck(paycheck_data, text)
-            with get_paycheck_db() as session:
-                save_paycheck_to_db(populated_paycheck_data, session)
+def parse(pdf_source: Union[str, io.BytesIO], session: Session):
+    """Parses PDF source and saves directly using an active DB session."""
 
+    reader = PdfReader(pdf_source)
+    duplicate_checks = []
+    for page in reader.pages:
+        raw_text = page.extract_text()
+        if raw_text:
+            populated_paycheck_data = parse_paycheck(paycheck_data, raw_text)
+            try:
+                save_paycheck_to_db(populated_paycheck_data, session)
+            except Exception as e:
+                print(f'>>>>>> Got Exception : {e}')
+                duplicate_checks.append(populated_paycheck_data["Document"])
+        else:
+            raise ValueError("Could not extract any text from the uploaded PDF.")
+        
+    # print(f'>>>>> Duplicate Checks: {duplicate_checks}')
+    if duplicate_checks:
+        raise ValueError(f"Duplicate Checks {duplicate_checks}")
 
 def parse_without_saving(path_to_file: str) -> str:
     reader = PdfReader(path_to_file)
@@ -160,4 +171,4 @@ if __name__ == "__main__":
 
     path_to_file = sys.argv[1]
 
-    parse(f'data/{path_to_file}')
+    parse_without_saving(f'data/{path_to_file}')

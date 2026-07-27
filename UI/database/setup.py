@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from urllib.parse import quote_plus
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import sessionmaker
 
 # 1. Pull the connection string from environment variables for security/flexibility.
 # Default to a local SQLite database if no environment variable is provided.

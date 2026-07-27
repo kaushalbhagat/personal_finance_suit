@@ -5,6 +5,7 @@ from sqlmodel import Session
 from database.paycheck.models import Paycheck, PaycheckLineItem
 from util.paycheck.details import get_all_paychecks
 from database.setup import get_paycheck_db
+from util.paycheck.parser import parse
 
 def to_decimal(val) -> Decimal:
     if val is None:
@@ -23,6 +24,25 @@ def sub_metric(label: str, value: str):
     )
 
 def render_paychecks_page(session: Session):
+
+    with st.sidebar:
+        st.header("Import Paystub")
+        uploaded_file = st.file_uploader(
+                "Upload Paystub PDF", 
+                type=["pdf"], 
+                key="paystub_pdf_uploader"
+            )        
+        if uploaded_file is not None:
+            if st.button("Process & Save", type="primary"):
+                try:
+                    with st.spinner("Parsing PDF and saving to database..."):
+                        parse(uploaded_file, session)
+                    st.success("Paystub imported successfully!")
+                    del st.session_state["paystub_pdf_uploader"]
+                    st.rerun()  # Refresh state so the new paystub shows in history immediately
+                except Exception as e:
+                    st.error(f"Failed to process paystub: {str(e)}")
+
     # 1. Fetch All Paychecks
     all_paychecks = get_all_paychecks(session)
 
