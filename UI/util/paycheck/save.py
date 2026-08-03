@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 from sqlmodel import Session, select
+from util.portfolio.cash import deposit_rsu_cash, deposti_401k_cash
 from database.paycheck.models import Paycheck, PaycheckLineItem
 
 def get_paycheck_by_document_id(session: Session, document_id: str) -> Optional[Paycheck]:
@@ -33,6 +34,8 @@ def save_paycheck_to_db(parsed_data: dict, session: Session):
     session.flush()  # Flushes to DB to generate db_paycheck.id without committing yet
     
     line_items = []
+    rsu_amount = 0
+    k401_amount = 0
     
     # Process top-level "Income" group
     for name, amt in parsed_data["Income"].items():
@@ -49,6 +52,7 @@ def save_paycheck_to_db(parsed_data: dict, session: Session):
         line_items.append(
             PaycheckLineItem(paycheck_id=db_paycheck.id, category="RSU", name=name, amount=amt)
         )
+        rsu_amount += amt
 
     # Process nested "Deductions" groups (Taxes, Pre-Tax Benefits, Post-Tax Deductions)
     for sub_category, items_dict in parsed_data["Deductions"].items():
@@ -56,8 +60,14 @@ def save_paycheck_to_db(parsed_data: dict, session: Session):
             line_items.append(
                 PaycheckLineItem(paycheck_id=db_paycheck.id, category=sub_category, name=name, amount=amt)
             )
+            if "401K" in name:
+                k401_amount += amt
             
     # Add all line items and commit the transaction
     session.add_all(line_items)
     session.commit()
+    if rsu_amount != 0:
+        deposit_rsu_cash(rsu_amount)
+    if k401_amount != 0:
+        deposti_401k_cash(k401_amount)
     print(f"Successfully saved paycheck record for {parsed_data['Pay Date']} with ID: {db_paycheck.id}")

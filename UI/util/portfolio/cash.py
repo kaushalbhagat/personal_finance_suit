@@ -3,6 +3,7 @@ import yfinance as yf
 from datetime import date
 from decimal import Decimal
 from sqlalchemy import select
+from database.setup import get_db
 from database.portfolio.models import Account, Transaction, TransactionType
 
 
@@ -33,3 +34,21 @@ def deposit_cash(date_input: date, quantity_input: Decimal, selected_acct_id: in
 
 def withdraw_cash(date_input: date, quantity_input: Decimal, selected_acct_id: int, session):
     add_cash_tx(date_input, quantity_input, selected_acct_id, session, TransactionType.WITHDRAW)
+
+def deposit_rsu_cash(amount: Decimal):
+    with get_db() as session:
+        kaushal_post_tax_axccount_id = session.scalar(select(Account.id)
+            .where(Account.owner == "Kaushal")
+            .where(Account.account_type == "POST_TAX")
+            .where(Account.institute == "Schwab")
+        )
+        deposit_cash(date.today(), amount, kaushal_post_tax_axccount_id, session)
+
+def deposti_401k_cash(amount: Decimal):
+    with get_db() as session:
+        kaushal_post_tax_axccount_id = session.scalar(select(Account.id)
+            .where(Account.owner == "Kaushal")
+            .where(Account.account_type == "K401")
+            .where(Account.institute == "Vanguard")
+        )
+        deposit_cash(date.today(), amount, kaushal_post_tax_axccount_id, session)    
