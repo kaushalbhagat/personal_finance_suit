@@ -8,8 +8,6 @@ import yfinance as yf
 from datetime import date, timedelta
 
 from util.portfolio.current_holdings import load_current_holdings
-from util.portfolio.financial_data import load_financial_data
-
 
 st.set_page_config(page_title="Personal Budget Dashboard", layout="wide")
 
@@ -20,7 +18,6 @@ def clear_form_state():
     st.session_state["form_price"] = 0.01
 
 with get_db() as session:
-    tx_df, acct_df = load_financial_data(session)
     holdings_df = load_current_holdings(session)
 
     # --- CURRENT HOLDINGS EXPANDERS ---

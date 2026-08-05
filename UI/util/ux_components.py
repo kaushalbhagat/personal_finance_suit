@@ -4,7 +4,7 @@ import streamlit as st
 import plotly.express as px
 import requests
 from st_aggrid import AgGrid, GridOptionsBuilder, GridUpdateMode
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional, Tuple
 import dateutil.relativedelta as rd
 import util.budget.services as services
@@ -207,6 +207,8 @@ def render_global_filters(
                     date(today.year - 1, 1, 1),
                     date(today.year - 1, 12, 31),
                 )
+            elif selected == "Today":
+                new_val = (today - timedelta(days=1), today)
             else:
                 return
 
@@ -221,7 +223,7 @@ def render_global_filters(
                 st.session_state[state_key] = tuple(selected_range)
 
         with col_preset:
-            presets = ["Custom", "This Month", "Last Month", "YTD", "Last Year"]
+            presets = ["Custom", "Today", "This Month", "Last Month", "YTD", "Last Year"]
             st.selectbox(
                 "Quick Range",
                 options=presets,
