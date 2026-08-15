@@ -35,7 +35,7 @@ def render_cashflow_ui(cashflow: dict):
 
     personal_exp = to_decimal(cashflow["Expenses"].get("Personal", 0))
     business_exp = to_decimal(cashflow["Expenses"].get("Business", 0))
-    total_expenses = personal_exp + business_exp
+    total_expenses = personal_exp + business_exp + condo_expenses
 
 
     # st.subheader("📊 Cash Flow Report")
@@ -60,11 +60,11 @@ def render_cashflow_ui(cashflow: dict):
 
     # LEFT COLUMN: Income & Savings
     with col_left:
-        st.subheader("💵 Inflow & Wealth Building")
-
+        # st.subheader("💵 Inflow & Wealth Building")
         with st.expander("📥 **Income Breakdown**", expanded=True):
             st.write(f"**Salary / Bonus / RSU:** ${salary_rsu_bonus:,.2f}")
             st.write(f"**Business Income:** ${business_inc:,.2f}")
+            st.write(f"**Rent Income:** ${condo_rent:,.2f}")
             st.markdown(f"**Total Income:** `${total_income:,.2f}`")
 
         with st.expander("🏦 **Savings & Investments**", expanded=True):
@@ -73,15 +73,9 @@ def render_cashflow_ui(cashflow: dict):
             st.write(f"**Other Savings (Budget):** ${other_savings:,.2f}")
             st.markdown(f"**Total Savings:** `${total_savings:,.2f}`")
 
-        with st.expander("🏦 **Condo**", expanded=True):
-            st.write(f"**Rent Income:** ${condo_rent:,.2f}")
-            st.write(f"**Expenses:** ${condo_expenses:,.2f}")
-            st.markdown(f"**Cash Flow:** `${condo_cash_flow:,.2f}`")
-
     # RIGHT COLUMN: Taxes, Deductions & Expenses
     with col_right:
-        st.subheader("💸 Outflows & Expenses")
-
+        # st.subheader("💸 Outflows & Expenses")
         with st.expander("🏛️ **Taxes & Paycheck Deductions**", expanded=True):
             st.write(f"**Taxes:** ${total_taxes:,.2f}")
             st.write(f"**Pre/Post-Tax Benefits:** ${total_deductions:,.2f}")
@@ -90,7 +84,13 @@ def render_cashflow_ui(cashflow: dict):
         with st.expander("💳 **Living & Business Expenses**", expanded=True):
             st.write(f"**Personal Expenses:** ${personal_exp:,.2f}")
             st.write(f"**Business Expenses:** ${business_exp:,.2f}")
+            st.write(f"**Condo xpenses:** ${condo_expenses:,.2f}")
             st.markdown(f"**Total Expenses:** `${total_expenses:,.2f}`")
+
+    with st.expander("🏦 **Condo**", expanded=True):
+        st.write(f"**Rent Income:** ${condo_rent:,.2f}")
+        st.write(f"**Expenses:** ${condo_expenses:,.2f}")
+        st.markdown(f"**Cash Flow:** `${condo_cash_flow:,.2f}`")
 
 with get_paycheck_db() as session:
     start_date, end_date, selected_scope, selected_bank = ux_components.render_global_filters(key_prefix="paycheck_summary", show_scope_picker=False)
