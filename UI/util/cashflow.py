@@ -29,6 +29,10 @@ def gather_consolidated_data(
         "Expenses": {
             "Personal": 0.0,
             "Business": 0.0
+        },
+        "Condo": {
+            "Rent": 0.0,
+            "Expense": 0.0
         }
     }
 
@@ -81,5 +85,14 @@ def gather_consolidated_data(
         level="category", start_date=start_date, end_date=end_date, report_type="personal"
     )
     cashflow["Expenses"]["Personal"] = cat_total - cat_total_p    
+
+    df_category, condo_income = fetch_totals_breakdown(
+        level="subcategory", start_date=start_date, end_date=end_date, category_id=16, subcategory_id=86, exclude_from_reporting=True
+    )
+    cashflow["Condo"]["Rent"] = condo_income*-1
+    df_category, condo_expense = fetch_totals_breakdown(
+        level="category", start_date=start_date, end_date=end_date, category_id=5
+    )
+    cashflow["Condo"]["Expense"] = condo_expense
 
     return cashflow

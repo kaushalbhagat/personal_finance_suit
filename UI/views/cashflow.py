@@ -17,9 +17,13 @@ def to_decimal(val) -> Decimal:
 
 def render_cashflow_ui(cashflow: dict):
     # --- STEP 1: Normalize and Calculate Summaries Safely ---
+    condo_rent = to_decimal(cashflow["Condo"].get("Rent", 0))
+    condo_expenses = to_decimal(cashflow["Condo"].get("Expense", 0))
+    condo_cash_flow = condo_rent - condo_expenses
+
     salary_rsu_bonus = to_decimal(cashflow["Income"].get("Salary/Bonus/RSU", 0))
     business_inc = to_decimal(cashflow["Income"].get("Business", 0))
-    total_income = salary_rsu_bonus + business_inc
+    total_income = salary_rsu_bonus + business_inc + condo_rent
 
     total_taxes = to_decimal(cashflow.get("Taxes", 0))
     total_deductions = to_decimal(cashflow.get("Deductions", 0))
@@ -32,6 +36,7 @@ def render_cashflow_ui(cashflow: dict):
     personal_exp = to_decimal(cashflow["Expenses"].get("Personal", 0))
     business_exp = to_decimal(cashflow["Expenses"].get("Business", 0))
     total_expenses = personal_exp + business_exp
+
 
     # st.subheader("📊 Cash Flow Report")
     st.caption("Consolidated Personal & Business Financial Summary")
@@ -67,6 +72,11 @@ def render_cashflow_ui(cashflow: dict):
             st.write(f"**RSU Savings:** ${rsu_savings:,.2f}")
             st.write(f"**Other Savings (Budget):** ${other_savings:,.2f}")
             st.markdown(f"**Total Savings:** `${total_savings:,.2f}`")
+
+        with st.expander("🏦 **Condo**", expanded=True):
+            st.write(f"**Rent Income:** ${condo_rent:,.2f}")
+            st.write(f"**Expenses:** ${condo_expenses:,.2f}")
+            st.markdown(f"**Cash Flow:** `${condo_cash_flow:,.2f}`")
 
     # RIGHT COLUMN: Taxes, Deductions & Expenses
     with col_right:

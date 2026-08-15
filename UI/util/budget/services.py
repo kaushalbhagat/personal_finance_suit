@@ -126,7 +126,7 @@ def get_bank_names():
         return []
 
 
-def fetch_totals_breakdown(level: str, start_date, end_date, category_id=None, report_type="All", bank_name="All", exclude_from_reporting=None) -> tuple[pd.DataFrame, float]:
+def fetch_totals_breakdown(level: str, start_date, end_date, category_id=None, subcategory_id=None, report_type="All", bank_name="All", exclude_from_reporting=None) -> tuple[pd.DataFrame, float]:
     """
     Centralizes execution loops targeting the /transactions/total endpoint.
     Handles automated string conversion constraints and baseline object checking.
@@ -139,6 +139,7 @@ def fetch_totals_breakdown(level: str, start_date, end_date, category_id=None, r
     if report_type != "All": query_params["type"] = report_type
     if bank_name != "All": query_params["bank_name"] = bank_name
     if category_id is not None: query_params["category_id"] = category_id
+    if subcategory_id is not None: query_params["subcategory_id"] = subcategory_id
     if exclude_from_reporting is not None: query_params["exclude_from_reporting"] = exclude_from_reporting
 
     try:
