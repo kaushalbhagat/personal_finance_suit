@@ -31,7 +31,8 @@ def render_cashflow_ui(cashflow: dict):
 
     rsu_savings = to_decimal(cashflow["Savings"].get("RSU", 0))
     other_savings = to_decimal(cashflow["Savings"].get("Other", 0))
-    total_savings = total_401k + rsu_savings + other_savings
+    kids_savings = to_decimal(cashflow["Savings"]["Kids"])
+    total_savings = total_401k + rsu_savings + other_savings + kids_savings
 
     personal_exp = to_decimal(cashflow["Expenses"].get("Personal", 0))
     business_exp = to_decimal(cashflow["Expenses"].get("Business", 0))
@@ -67,11 +68,11 @@ def render_cashflow_ui(cashflow: dict):
             st.write(f"**Rent Income:** ${condo_rent:,.2f}")
             st.markdown(f"**Total Income:** `${total_income:,.2f}`")
 
-        with st.expander("🏦 **Savings & Investments**", expanded=True):
-            st.write(f"**401K (Paycheck):** ${total_401k:,.2f}")
-            st.write(f"**RSU Savings:** ${rsu_savings:,.2f}")
-            st.write(f"**Other Savings (Budget):** ${other_savings:,.2f}")
-            st.markdown(f"**Total Savings:** `${total_savings:,.2f}`")
+        with st.expander("💳 **Living & Business Expenses**", expanded=True):
+            st.write(f"**Personal Expenses:** ${personal_exp:,.2f}")
+            st.write(f"**Business Expenses:** ${business_exp:,.2f}")
+            st.write(f"**Condo xpenses:** ${condo_expenses:,.2f}")
+            st.markdown(f"**Total Expenses:** `${total_expenses:,.2f}`")
 
     # RIGHT COLUMN: Taxes, Deductions & Expenses
     with col_right:
@@ -81,11 +82,12 @@ def render_cashflow_ui(cashflow: dict):
             st.write(f"**Pre/Post-Tax Benefits:** ${total_deductions:,.2f}")
             st.markdown(f"**Total Tax/Deductions:** `${(total_taxes + total_deductions):,.2f}`")
 
-        with st.expander("💳 **Living & Business Expenses**", expanded=True):
-            st.write(f"**Personal Expenses:** ${personal_exp:,.2f}")
-            st.write(f"**Business Expenses:** ${business_exp:,.2f}")
-            st.write(f"**Condo xpenses:** ${condo_expenses:,.2f}")
-            st.markdown(f"**Total Expenses:** `${total_expenses:,.2f}`")
+        with st.expander("🏦 **Savings & Investments**", expanded=True):
+            st.write(f"**401K (Paycheck):** ${total_401k:,.2f}")
+            st.write(f"**RSU Savings:** ${rsu_savings:,.2f}")
+            st.write(f"**Kids Savings:** ${kids_savings:,.2f}")
+            st.write(f"**Other Savings (Budget):** ${other_savings:,.2f}")
+            st.markdown(f"**Total Savings:** `${total_savings:,.2f}`")
 
     with st.expander("🏦 **Condo**", expanded=True):
         st.write(f"**Rent Income:** ${condo_rent:,.2f}")

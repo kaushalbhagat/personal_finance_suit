@@ -25,6 +25,7 @@ def gather_consolidated_data(
         "Deductions": 0.0,
         "Savings": {
             "RSU": 0.0,
+            "Kids": 0.0,
             "Other": 0.0
         },
         "Expenses": {
@@ -88,6 +89,10 @@ def gather_consolidated_data(
         level="subcategory", start_date=start_date, end_date=end_date, category_id=15, report_type="business"
     )    
     cashflow["Savings"]["Other"] = personal_savings + business_savings
+    df_category, kids_savings = fetch_totals_breakdown(
+        level="subcategory", start_date=start_date, end_date=end_date, category_id=31, subcategory_id=134, report_type="business"
+    )    
+    cashflow["Savings"]["Kids"] = kids_savings
 
     # Calculate business and personal expense
     df_category, total_business_expense = fetch_totals_breakdown(
@@ -102,36 +107,46 @@ def gather_consolidated_data(
     return cashflow
 
 if __name__ == "__main__":
-    today = date.today()
-    start_date = date(today.year, 1, 1)
-    end_date = today
-    df_category, total_personal_expense = fetch_totals_breakdown(
-        level="category", start_date=start_date, end_date=end_date, report_type="personal"
-    )   
-    print(f'Total Personal Expense: {total_personal_expense}')
+    with get_paycheck_db() as session:
+        today = date.today()
+        start_date = date(today.year, 1, 1)
+        end_date = today
 
-    df_category, total_business_expense = fetch_totals_breakdown(
-        level="category", start_date=start_date, end_date=end_date, report_type="business"
-    )   
-    print(f'Total Business Expense: {total_business_expense}')
-    df_category, personal_savings = fetch_totals_breakdown(
-        level="subcategory", start_date=start_date, end_date=end_date, category_id=15, report_type="personal"
-    )
-    print(f'Total Personal Savings: {personal_savings}')
-    df_category, business_savings = fetch_totals_breakdown(
-        level="subcategory", start_date=start_date, end_date=end_date, category_id=15, report_type="business"
-    )  
-    print(f'Total Business Savings: {business_savings}')
-    df_category, condo_expense = fetch_totals_breakdown(
-        level="category", start_date=start_date, end_date=end_date, category_id=5
-    )
-    print(f'Condo Expense : {condo_expense}')
+        cashflow = gather_consolidated_data(session, start_date, end_date)
+    
+        print(f'Total Personal Expense: {cashflow["Expenses"]["Personal"]}')
+        print(f'Total Business Expense: {cashflow["Expenses"]["Business"]}')
 
-    print(f'Personal Expense : {total_personal_expense - personal_savings - condo_expense}')
-    print(f'Business Expense : {total_business_expense - business_savings}')
+        print(cashflow)
 
-    df_category, total_expense = fetch_totals_breakdown(
-        level="category", start_date=start_date, end_date=end_date
-    ) 
-    print(f'Total Expense : {total_expense}')
+
+    # df_category, total_personal_expense = fetch_totals_breakdown(
+    #     level="category", start_date=start_date, end_date=end_date, report_type="personal"
+    # )   
+    # print(f'Total Personal Expense: {total_personal_expense}')
+
+    # df_category, total_business_expense = fetch_totals_breakdown(
+    #     level="category", start_date=start_date, end_date=end_date, report_type="business"
+    # )   
+    # print(f'Total Business Expense: {total_business_expense}')
+    # df_category, personal_savings = fetch_totals_breakdown(
+    #     level="subcategory", start_date=start_date, end_date=end_date, category_id=15, report_type="personal"
+    # )
+    # print(f'Total Personal Savings: {personal_savings}')
+    # df_category, business_savings = fetch_totals_breakdown(
+    #     level="subcategory", start_date=start_date, end_date=end_date, category_id=15, report_type="business"
+    # )  
+    # print(f'Total Business Savings: {business_savings}')
+    # df_category, condo_expense = fetch_totals_breakdown(
+    #     level="category", start_date=start_date, end_date=end_date, category_id=5
+    # )
+    # print(f'Condo Expense : {condo_expense}')
+
+    # print(f'Personal Expense : {total_personal_expense - personal_savings - condo_expense}')
+    # print(f'Business Expense : {total_business_expense - business_savings}')
+
+    # df_category, total_expense = fetch_totals_breakdown(
+    #     level="category", start_date=start_date, end_date=end_date
+    # ) 
+    # print(f'Total Expense : {total_expense}')
        
