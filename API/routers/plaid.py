@@ -1,6 +1,6 @@
 from typing import Any, Dict, List
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse
 import plaid
@@ -23,6 +23,61 @@ from schema import AccountCustomizationUpdate
 
 router = APIRouter(tags=["Plaid"])
 
+def _to_float_or_none(value: Any) -> float | None:
+    return float(value) if value is not None else None
+
+
+async def _upsert_plaid_accounts(
+    session: Session,
+    item_id: str,
+    access_token: str,
+) -> int:
+    request = AccountsBalanceGetRequest(access_token=access_token)
+    response = plaid_client.accounts_balance_get(request)
+    accounts = response.get("accounts", [])
+
+    now_utc = datetime.now(timezone.utc)
+    synced_count = 0
+
+    for acct in accounts:
+        balances = acct.get("balances", {})
+        account_id = acct["account_id"]
+
+        statement = select(PlaidAccounts).where(PlaidAccounts.id == account_id)
+        existing = (await session.exec(statement)).first()
+
+        current_bal = _to_float_or_none(balances.get("current"))
+        available_bal = _to_float_or_none(balances.get("available"))
+
+        if existing:
+            existing.item_id = item_id
+            existing.name = acct["name"]
+            existing.mask = acct.get("mask")
+            existing.type = str(acct["type"])
+            existing.subtype = str(acct["subtype"])
+            existing.current_balance = current_bal if current_bal is not None else 0.0
+            existing.available_balance = available_bal
+            existing.last_updated = now_utc
+            session.add(existing)
+        else:
+            session.add(
+                PlaidAccounts(
+                    id=account_id,
+                    item_id=item_id,
+                    name=acct["name"],
+                    mask=acct.get("mask"),
+                    type=str(acct["type"]),
+                    subtype=str(acct["subtype"]),
+                    current_balance=current_bal if current_bal is not None else 0.0,
+                    available_balance=available_bal,
+                    last_updated=now_utc,
+                    classification_type="Personal",
+                )
+            )
+        synced_count += 1
+
+    return synced_count
+
 # ROUTE 1: Generate a temporary initialization token for the UI
 @router.post("/create_link_token", tags=["Plaid"])
 def create_link_token():
@@ -41,39 +96,90 @@ def create_link_token():
 
 # ROUTE 2: Exchange the temporary public_token for a permanent access_token
 @router.post("/exchange_public_token")
+@router.post("/exchange_public_token")
 async def exchange_public_token(payload: dict, session: Session = Depends(get_session)):
     public_token = payload.get("public_token")
-    # Read the metadata parameters forwarded from our frontend script
     institution_name = payload.get("institution_name", "Unknown Bank")
     institution_id = payload.get("institution_id", "Unknown ID")
-    
+
     if not public_token:
         raise HTTPException(status_code=400, detail="Missing public_token")
-        
+
     try:
-        # Exchange for permanent access token
         request = ItemPublicTokenExchangeRequest(public_token=public_token)
         response = plaid_client.item_public_token_exchange(request)
 
         print("Response from item_public_token_exchange")
         print(response)
-        
-        access_token = response['access_token']
-        item_id = response['item_id']
-        
-        data = {
-            "institution_id": institution_id,
-            "institution_name": institution_name,
-            "item_id": item_id,
-            "access_token": access_token
-        }
-        new_plaid_item = PlaidItems.model_validate(data)
+
+        access_token = response["access_token"]
+        item_id = response["item_id"]
+        now_utc = datetime.now(timezone.utc)
+
+        new_plaid_item = PlaidItems(
+            institution_id=institution_id,
+            institution_name=institution_name,
+            item_id=item_id,
+            access_token=access_token,
+            status="active",
+            last_sync=now_utc,
+            cursor=None,
+        )
         session.add(new_plaid_item)
+        # Flush so item_id exists before inserting FK-linked PlaidAccounts
+        await session.flush()
+
+        accounts_synced = await _upsert_plaid_accounts(
+            session=session,
+            item_id=item_id,
+            access_token=access_token,
+        )
+
         await session.commit()
-        return {"status": "success", "institution": institution_name}
+        return {
+            "status": "success",
+            "institution": institution_name,
+            "item_id": item_id,
+            "accounts_synced": accounts_synced,
+        }
     except Exception as e:
+        await session.rollback()
         print(e)
         raise HTTPException(status_code=500, detail=str(e))
+    
+# async def exchange_public_token(payload: dict, session: Session = Depends(get_session)):
+#     public_token = payload.get("public_token")
+#     # Read the metadata parameters forwarded from our frontend script
+#     institution_name = payload.get("institution_name", "Unknown Bank")
+#     institution_id = payload.get("institution_id", "Unknown ID")
+    
+#     if not public_token:
+#         raise HTTPException(status_code=400, detail="Missing public_token")
+        
+#     try:
+#         # Exchange for permanent access token
+#         request = ItemPublicTokenExchangeRequest(public_token=public_token)
+#         response = plaid_client.item_public_token_exchange(request)
+
+#         print("Response from item_public_token_exchange")
+#         print(response)
+        
+#         access_token = response['access_token']
+#         item_id = response['item_id']
+        
+#         data = {
+#             "institution_id": institution_id,
+#             "institution_name": institution_name,
+#             "item_id": item_id,
+#             "access_token": access_token
+#         }
+#         new_plaid_item = PlaidItems.model_validate(data)
+#         session.add(new_plaid_item)
+#         await session.commit()
+#         return {"status": "success", "institution": institution_name}
+#     except Exception as e:
+#         print(e)
+#         raise HTTPException(status_code=500, detail=str(e))
 
 # ROUTE 3: Incremental Sync to pull down latest transaction payloads
 @router.post("/transactions/sync")
@@ -100,7 +206,7 @@ async def sync_transactions(session: Session = Depends(get_session)):
         last_synced = bank.last_sync.date()
         
         print(f'>>>>>>>>>>> Bank Name : {bank_name} - Cursor : {cursor}')
-        # if bank_name == "Chase Bank": # COMMENT THIS
+        # if bank_name == "Robinhood": # COMMENT THIS
         try:
             has_more = True
             # cursor=None
@@ -115,10 +221,9 @@ async def sync_transactions(session: Session = Depends(get_session)):
                 
                 print(f'<<<<<<<<<>>>>>>>>>>> has_more: {has_more} - cursor : {cursor}')
             
-            
                 # Write new transactions to your transaction ledger table
                 for tx in added_txs:
-                    print(f'>>>>>>>>>>>>>> {tx['transaction_id']} : {tx['date']}')
+                    print(f'>>>>>>>>>>>>>> {tx['transaction_id']} : {tx['date']} : {tx["account_id"]}')
                     # if tx['date'] > last_synced:
                     account_id = tx["account_id"]
                     account_info = linked_accounts_map[account_id]
@@ -140,9 +245,9 @@ async def sync_transactions(session: Session = Depends(get_session)):
                     total_imported_records += 1
             
             # Since 'bank' is already an active model instance, modify it directly!
-            bank.last_sync = datetime.now()
-            bank.cursor = cursor
-            session.add(bank)
+            bank.last_sync = datetime.now() # UNCOMMENT THIS
+            bank.cursor = cursor # UNCOMMENT THIS
+            session.add(bank) # UNCOMMENT THIS
             
         except Exception as e:
             print(f"Skipping sync for {bank_name} due to api error: {e}")
@@ -150,7 +255,7 @@ async def sync_transactions(session: Session = Depends(get_session)):
             
     # This batches updates together, speeds up execution, and prevents 
     # objects from expiring mid-iteration.
-    await session.commit()
+    await session.commit() # UNCOMMENT THIS
             
     return {"status": "synced", "total_imported": total_imported_records}
 
@@ -392,50 +497,6 @@ async def get_new_balances(session: Session = Depends(get_session)):
     
     return response
 
-# # API to fetch the stored balance for all the accounts
-# @router.get("/balances", response_model=List[Dict[str, Any]])
-# async def get_stored_balances(session: Session = Depends(get_session)):
-#     """
-#     Fetches all tracked accounts from the database and groups them 
-#     hierarchically by their parent financial institution.
-#     """
-#     # 1. Fetch all items (institutions) and accounts
-#     items_stmt = select(PlaidItems)
-#     items_res = await session.exec(items_stmt)
-#     all_items = items_res.all()
-
-#     accounts_stmt = select(PlaidAccounts)
-#     accounts_res = await session.exec(accounts_stmt)
-#     all_accounts = accounts_res.all()
-
-#     # 2. Structure the data hierarchically
-#     response_data = []
-#     for item in all_items:
-#         # Filter child accounts belonging to this specific institution item
-#         institution_accounts = [
-#             {
-#                 "id": acct.id,
-#                 "name": acct.name,
-#                 "mask": acct.mask,
-#                 "type": acct.type,
-#                 "subtype": acct.subtype,
-#                 "current_balance": acct.current_balance,
-#                 "available_balance": acct.available_balance,
-#                 "last_updated": acct.last_updated.isoformat() if acct.last_updated else None,
-#                 "custom_name": acct.custom_name,
-#                 "classification_type": acct.classification_type
-#             }
-#             for acct in all_accounts if acct.item_id == item.item_id
-#         ]
-        
-#         response_data.append({
-#             "institution_id": item.institution_id,
-#             "institution_name": item.institution_name,
-#             "status": item.status,
-#             "accounts": institution_accounts
-#         })
-
-#     return response_data
 
 # API to update the custom namr and classification type for an account
 @router.put("/balances/accounts/{account_id}")

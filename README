@@ -1,5 +1,5 @@
-streamlit run main.py
+UI: streamlit run main.py
 
-uvicorn main:app --reload
+API: uvicorn main:app --reload
 
 mysql -u root -p

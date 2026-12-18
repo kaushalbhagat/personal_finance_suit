@@ -80,7 +80,7 @@ def render_paychecks_page(session: Session):
     with right_col:
         selected_paycheck = next(p for p in all_paychecks if p.id == selected_paycheck_id)
         
-        st.subheader(f"Details for Paystub ({selected_paycheck.pay_date.strftime('%B %d, %Y')})")
+        st.subheader(f"Details for Paystub ({selected_paycheck.pay_date.strftime('%B %d, %Y')}) : ID ({selected_paycheck_id})")
         
         # Group line items by Category
         category_map = {}
