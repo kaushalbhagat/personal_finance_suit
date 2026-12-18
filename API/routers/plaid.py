@@ -96,7 +96,6 @@ def create_link_token():
 
 # ROUTE 2: Exchange the temporary public_token for a permanent access_token
 @router.post("/exchange_public_token")
-@router.post("/exchange_public_token")
 async def exchange_public_token(payload: dict, session: Session = Depends(get_session)):
     public_token = payload.get("public_token")
     institution_name = payload.get("institution_name", "Unknown Bank")
